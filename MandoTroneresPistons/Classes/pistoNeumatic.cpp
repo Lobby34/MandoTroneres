@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <TaskScheduler.h>
 #include "../configuration.h"
+#include "../Controllers/freezeDiagnostics.h"
 
 // Global scheduler (extern from main sketch)
 extern Scheduler runner;
@@ -21,6 +22,13 @@ private:
 
     void writeState(PistonState selectedState)
     {
+#if DEBUG_FREEZE
+        if (state != selectedState)
+        {
+            if (selectedState == PistonState::Open) ++Freeze::opened;
+            else ++Freeze::closed;
+        }
+#endif
         state = selectedState;
         if (configured && PISTON_OUTPUTS_ENABLED)
         {

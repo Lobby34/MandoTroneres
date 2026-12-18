@@ -1,8 +1,9 @@
 #define _TASK_LTS_POINTER // Enables LTS for v4.0.3
 #include <TaskScheduler.h>
-#include "Controllers/dmxReceiver.h"
 #include "configuration.h"
 #include "enviroment_pins.h"
+#include "Controllers/freezeDiagnostics.h"
+#include "Controllers/dmxReceiver.h"
 #include "enviroment_dmx.h"
 
 // Construct the scheduler before the pistons register their tasks.
@@ -85,16 +86,23 @@ void setup()
     Serial.print(F("BOOT Mega RX1 D19 MCUSR=0x"));
     Serial.println(MCUSR, HEX);
 #endif
+    Freeze::begin();
     runner.startNow();
 }
 
 void loop()
 {
+    Freeze::mark(Freeze::Scheduler);
     runner.execute();
+    Freeze::mark(Freeze::Receiver);
     dmx_slave.poll();
+    Freeze::poll(dmx_slave.total);
+    Freeze::mark(Freeze::Report);
     updateDmxDiagnostics(dmx_slave, tTimeline.isEnabled(), head1, head2, dorsal, leftFin, rightFin, piston6);
+    Freeze::mark(Freeze::Commands);
     if (tTimeline.isEnabled())
     {
+        Freeze::finish();
         return;
     }
 
@@ -113,14 +121,22 @@ void loop()
     else
     {
         // A head command takes priority over direct commands for its piston pair.
+        Freeze::mark(Freeze::HeadPair);
         if (!checkHeadCommand(dmx_slave, head, DMX_HEAD_1_STATE_CHANNEL))
         {
+            Freeze::mark(Freeze::Piston1);
             checkPistonCommand(dmx_slave, head1, DMX_PISTON_1_STATE_CHANNEL, DMX_PISTON_1_AUTO_CHANNEL);
+            Freeze::mark(Freeze::Piston2);
             checkPistonCommand(dmx_slave, head2, DMX_PISTON_2_STATE_CHANNEL, DMX_PISTON_2_AUTO_CHANNEL);
         }
+        Freeze::mark(Freeze::Piston3);
         checkPistonCommand(dmx_slave, dorsal, DMX_PISTON_3_STATE_CHANNEL, DMX_PISTON_3_AUTO_CHANNEL);
+        Freeze::mark(Freeze::Piston4);
         checkPistonCommand(dmx_slave, leftFin, DMX_PISTON_4_STATE_CHANNEL, DMX_PISTON_4_AUTO_CHANNEL);
+        Freeze::mark(Freeze::Piston5);
         checkPistonCommand(dmx_slave, rightFin, DMX_PISTON_5_STATE_CHANNEL, DMX_PISTON_5_AUTO_CHANNEL);
+        Freeze::mark(Freeze::Piston6);
         checkPistonCommand(dmx_slave, piston6, DMX_PISTON_6_STATE_CHANNEL, DMX_PISTON_6_AUTO_CHANNEL);
     }
+    Freeze::finish();
 }

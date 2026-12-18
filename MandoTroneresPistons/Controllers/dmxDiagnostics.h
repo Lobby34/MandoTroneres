@@ -20,7 +20,7 @@ void updateDmxDiagnostics(const DmxReceiver &dmx, bool timeline,
 #endif
 #if DEBUG_DMX_USB
     // Drain in small chunks so a full USB UART transmit buffer never stalls motion.
-    static char line[220];
+    static char line[352];
     static size_t sent = 0, length = 0;
     static unsigned long lastReport = 0, loops = 0;
     static uint16_t previous = 0;
@@ -49,6 +49,18 @@ void updateDmxDiagnostics(const DmxReceiver &dmx, bool timeline,
     for (int i = 1; i <= 16 && length < sizeof(line); ++i)
         length += snprintf_P(line + length, sizeof(line) - length, PSTR("%u%c"),
                              (unsigned)dmx.getChannelValue(i), i == 16 ? '\n' : ',');
+#if DEBUG_FREEZE
+    if (length && length < sizeof(line))
+    {
+        --length; // replace the channel list's newline
+        length += snprintf_P(line + length, sizeof(line) - length,
+            PSTR(" vccMv=%lu minMv=%lu lowMv=%lu on=%u off=%u gap10ms=%u stallStage=%u\n"),
+            Freeze::millivolts(Freeze::sample), Freeze::millivolts(Freeze::intervalPeak),
+            Freeze::millivolts(Freeze::peak), Freeze::opened, Freeze::closed,
+            (unsigned)Freeze::worstTicks, (unsigned)Freeze::firstStall);
+        Freeze::intervalPeak = Freeze::opened = Freeze::closed = 0;
+    }
+#endif
     if (length >= sizeof(line)) length = sizeof(line) - 1;
     sent = 0;
     loops = 0;

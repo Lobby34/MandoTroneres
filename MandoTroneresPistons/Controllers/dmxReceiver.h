@@ -3,6 +3,8 @@
 #include <util/atomic.h>
 #include "../enviroment_pins.h"
 #include "../enviroment_dmx.h"
+#include "../configuration.h"
+#include "freezeDiagnostics.h"
 
 // Mega 2560 only. CQRobot RX-IO (D3) -> D19/RX1. UART0 stays free for USB.
 // This receive-only driver owns USART1. Do not also use Serial1 or Conceptinetics.
@@ -22,6 +24,9 @@ class DmxReceiver
 
     void publish()
     {
+#if DEBUG_FREEZE
+        Freeze::rxActivity = 1;
+#endif
         publishedSize = count;
         writing ^= 1;
         ++frames;

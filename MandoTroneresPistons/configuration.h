@@ -4,6 +4,8 @@
 // A fixed LED alone cannot establish whether execution stopped. Set to 0 after testing.
 #define DEBUG_HEARTBEAT 1
 #define DEBUG_DMX_USB 1
+// Timer5 checks loop progress. ADC estimates AVcc. No watchdog or automatic reset.
+#define DEBUG_FREEZE 1
 // Set to 0 to test DMX and timers without configuring or writing piston pins.
 // This does not command connected valves closed; switch off valve power first.
 #define PISTON_OUTPUTS_ENABLED 1
