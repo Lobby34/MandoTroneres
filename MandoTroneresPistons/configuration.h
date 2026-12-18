@@ -1,7 +1,9 @@
 #pragma once
 
-// Diagnostics: L blinks while loop() is running. Set to 0 after testing.
+// L: fast blink = recent DMX frames; slow blink = no recent frames.
+// A fixed LED alone cannot establish whether execution stopped. Set to 0 after testing.
 #define DEBUG_HEARTBEAT 1
+#define DEBUG_DMX_USB 1
 // Set to 0 to test DMX and timers without configuring or writing piston pins.
 // This does not command connected valves closed; switch off valve power first.
 #define PISTON_OUTPUTS_ENABLED 1

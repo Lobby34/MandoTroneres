@@ -1,6 +1,6 @@
 #define _TASK_LTS_POINTER // Enables LTS for v4.0.3
 #include <TaskScheduler.h>
-#include <Conceptinetics.h>
+#include "Controllers/dmxReceiver.h"
 #include "configuration.h"
 #include "enviroment_pins.h"
 #include "enviroment_dmx.h"
@@ -10,8 +10,9 @@ Scheduler runner;
 #include "Classes/pistoNeumatic.cpp"
 #include "Classes/Head.cpp"
 #include "Controllers/movementController.cpp"
+#include "Controllers/dmxDiagnostics.h"
 
-DMX_Slave dmx_slave(DMX_SLAVE_CHANNELS, RXEN_PIN);
+DmxReceiver dmx_slave;
 boolean showActive = false;
 unsigned long showStartTime = 0;
 int timelineIndex = 0;
@@ -69,6 +70,7 @@ void setup()
 #if DEBUG_HEARTBEAT
     pinMode(LED_BUILTIN, OUTPUT);
     digitalWrite(LED_BUILTIN, LOW);
+
 #endif
     head1.begin();
     head2.begin();
@@ -77,27 +79,20 @@ void setup()
     rightFin.begin();
     piston6.begin();
 
-    if (DMX_SLAVE_ADDRESS >= 1 && DMX_SLAVE_ADDRESS + DMX_SLAVE_CHANNELS - 1 <= 512)
-    {
-        dmx_slave.setStartAddress(DMX_SLAVE_ADDRESS);
-        dmx_slave.enable();
-    }
+    dmx_slave.begin();
+#if DEBUG_DMX_USB
+    Serial.begin(115200);
+    Serial.print(F("BOOT Mega RX1 D19 MCUSR=0x"));
+    Serial.println(MCUSR, HEX);
+#endif
     runner.startNow();
 }
 
 void loop()
 {
-#if DEBUG_HEARTBEAT
-    static unsigned long lastHeartbeat = 0;
-    static bool heartbeatOn = false;
-    if (millis() - lastHeartbeat >= 500UL)
-    {
-        lastHeartbeat = millis();
-        heartbeatOn = !heartbeatOn;
-        digitalWrite(LED_BUILTIN, heartbeatOn ? HIGH : LOW);
-    }
-#endif
     runner.execute();
+    dmx_slave.poll();
+    updateDmxDiagnostics(dmx_slave, tTimeline.isEnabled(), head1, head2, dorsal, leftFin, rightFin, piston6);
     if (tTimeline.isEnabled())
     {
         return;

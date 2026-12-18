@@ -1,10 +1,10 @@
 #pragma once
-#include <Conceptinetics.h>
+#include "dmxReceiver.h"
 #include "../configuration.h"
 #include "../enviroment_dmx.h"
 #include "../Classes/Head.cpp"
 
-int readDmxCommand(DMX_Slave &dmx, int channel)
+int readDmxCommand(DmxReceiver &dmx, int channel)
 {
     if (DMX_SLAVE_ADDRESS < 1 || DMX_SLAVE_ADDRESS + DMX_SLAVE_CHANNELS - 1 > 512 ||
         channel < 1 || channel > DMX_SLAVE_CHANNELS)
@@ -16,7 +16,7 @@ int readDmxCommand(DMX_Slave &dmx, int channel)
 
 // State channel: 0 = no command, 1..127 = close, 128..255 = open.
 // State commands override auto. A held auto signal repeats completed cycles.
-void checkPistonCommand(DMX_Slave &dmx, PistoNeumatic &piston, int stateChannel, int autoChannel)
+void checkPistonCommand(DmxReceiver &dmx, PistoNeumatic &piston, int stateChannel, int autoChannel)
 {
     const int state = readDmxCommand(dmx, stateChannel);
     if (state > 0)
@@ -39,7 +39,7 @@ void checkPistonCommand(DMX_Slave &dmx, PistoNeumatic &piston, int stateChannel,
 
 // 0 = no command; 1..85 = left; 86..170 = middle; 171..255 = right.
 // Returns true when the head owns its two pistons for this loop pass.
-bool checkHeadCommand(DMX_Slave &dmx, Head &head, int stateChannel)
+bool checkHeadCommand(DmxReceiver &dmx, Head &head, int stateChannel)
 {
     const int state = readDmxCommand(dmx, stateChannel);
     if (state == 0)

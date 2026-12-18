@@ -1,0 +1,69 @@
+Ahora tenemos información mucho más útil. Hay dos posibles problemas eléctricos y uno de comunicación que merece la pena investigar por separado.
+1. La placa de relés podría estar sobrealimentada
+He revisado tu esquema y la documentación de ELEGOO. Su módulo de ocho relés está especificado para 5 V, tanto en VCC como en JD-VCC.
+
+Si tus relés llevan escrito SRD-05VDC-SL-C, no los alimentes a 9 V.
+
+Además, tu esquema muestra optoacopladores y alimentación separable mediante el jumper VCC/JD-VCC, lo que permite aislar mejor la electrónica de control.
+
+Necesito que compruebes qué pone exactamente encima de los relés azules.
+2. Sí, las electroválvulas pueden provocar estos problemas
+Las electroválvulas son cargas inductivas. Al desconectarlas, pueden generar picos de tensión importantes. Texas Instruments explica este fenómeno.
+
+En tu esquema veo diodos de protección para las bobinas de los propios relés, pero esos diodos no protegen las electroválvulas externas.
+
+Si tus Baomain son de 24 V DC, hay que comprobar si sus conectores incorporan protección contra sobretensiones. Separar las fuentes tampoco elimina necesariamente las interferencias electromagnéticas.
+3. He cambiado la comunicación DMX
+El Mega 2560 dispone de cuatro UART independientes, según su pinout oficial.
+Puerto	RX	TX	Uso nuevo
+Serial	0	1	USB y diagnóstico
+Serial1	19	18	DMX
+Serial2	17	16	Libre
+Serial3	15	14	Libre
+He implementado un receptor DMX propio para Pistons, utilizando UART1. Así podemos liberar completamente el puerto de programación sin modificar Conceptinetics ni afectar a Actuadors.
+
+Con todo apagado, coloca los jumpers del shield de la siguiente manera, según las etiquetas de tu fotografía.
+Jumper	Posición
+EN	EN
+DE / Slave	Slave
+TX	TX-IO
+RX	RX-IO
+Ahora necesitas un único cable Dupont.
+CQRobot Shield             Arduino Mega
+     D3  ───────────────────  D19 (RX1)
+El shield dirige internamente RX-IO al pin 3. Nosotros llevamos esa señal al receptor UART1. No necesitamos TX porque solamente recibimos DMX.
+
+Con esta configuración tampoco debería ser necesario deshabilitar el shield para subir programas.
+4. He añadido mensajes de diagnóstico
+Sube el nuevo código y abre el Monitor Serie a 115200 baudios.
+
+Verás mensajes similares a este ejemplo ilustrativo cada medio segundo.
+BOOT Mega RX1 D19 MCUSR=0x0
+
+ms=5000 loops=12400 frames=22 age=8 slots=30
+break=220 short=0 overrun=0 show=0
+open=001000 auto=000000
+ch=0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0
+Indicador	Qué nos permitirá saber
+BOOT	Si vuelve a arrancar el programa
+ms	Tiempo desde el arranque
+loops	Cuántas veces avanza el programa
+frames	Tramas DMX recibidas durante el intervalo
+age	Milisegundos desde la última trama
+short	Tramas demasiado cortas
+overrun	Errores por desbordamiento de recepción
+open	Estado ordenado de los seis pistones
+auto	Automatismos activos
+ch	Valores recibidos de los 16 canales
+El registro MCUSR también se muestra, aunque el bootloader del Mega puede borrarlo antes de ejecutar nuestro programa.
+
+He compilado y enlazado correctamente el firmware completo para ATmega2560. El nuevo receptor todavía necesita validación física. Mantiene los últimos valores DMX al perder señal, incluidos los automatismos activos.
+5. Qué probaría ahora
+1. Comprueba primero la tensión nominal de los relés.
+2. Cambia los jumpers y conecta D3 con D19.
+3. Sube el programa con las cargas desconectadas.
+4. Abre el Monitor Serie y comprueba que llegan tramas y cambian los canales.
+5. Una vez verificada la alimentación de los relés, repite la prueba con las cargas conectadas.
+Cuando falle, pásame las últimas líneas del monitor, incluyendo las anteriores al fallo. No reinicies inmediatamente el Arduino. Déjalo unos segundos para comprobar si continúa generando mensajes.
+
+Por fin podremos observar qué está ocurriendo dentro del microcontrolador sin depender únicamente del LED naranja.
