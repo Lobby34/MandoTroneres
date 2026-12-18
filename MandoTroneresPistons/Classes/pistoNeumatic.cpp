@@ -25,6 +25,7 @@ private:
 #if DEBUG_FREEZE
         if (state != selectedState)
         {
+            if (configured) Freeze::noteChange(pin, selectedState == PistonState::Open);
             if (selectedState == PistonState::Open) ++Freeze::opened;
             else ++Freeze::closed;
         }

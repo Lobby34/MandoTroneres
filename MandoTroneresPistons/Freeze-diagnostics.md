@@ -40,6 +40,12 @@ record nor a particular checkpoint proves the electrical cause.
   this indicates reception continued independently.
 - `prevOpen` reads the six active-low output latches in piston order, without
   physical feedback. It is all zeros when piston outputs are disabled.
+- `lastCmdMs` and `openPin` or `closePin` identify the last changed command,
+  even with outputs disabled. It can be newer than `prevMs` because the timer
+  samples every 10 ms and stops recording at the first stall. Commands sharing
+  one timestamp can affect multiple pins. Only the last is shown.
+- `previous=invalid` means the checksum or field ranges failed validation.
+  The new record layout discards previous firmware versions' RAM records.
 
 | Stage | Code path |
 |---|---|

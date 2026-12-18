@@ -22,6 +22,22 @@ struct Record {
 static volatile Record saved __attribute__((section(".noinit")));
 static volatile uint8_t live __attribute__((section(".noinit")));
 static volatile uint8_t inverse __attribute__((section(".noinit")));
+// Separate from the timer sample so a reset within 10 ms of a command
+// doesn't hide the change. The sign of the pin indicates open (+) or close (-).
+struct Change { uint32_t ms, invertedMs; int8_t pin, invertedPin; };
+static volatile Change change __attribute__((section(".noinit")));
+static const uint32_t recordMagic = 0x54524E32UL;
+
+inline void noteChange(uint8_t pin, bool opening)
+{
+    const uint32_t now = millis();
+    const int8_t code = opening ? pin : -pin;
+    change.pin = 0;
+    change.ms = now;
+    change.invertedMs = ~now;
+    change.invertedPin = ~code;
+    change.pin = code;
+}
 static volatile uint8_t progressed, idleTicks, worstTicks, firstStall;
 static volatile uint16_t frameCount, sample, peak;
 static volatile uint8_t rxActivity;
@@ -51,7 +67,10 @@ static uint32_t millivolts(uint16_t raw)
 
 static void begin()
 {
-    const bool valid = saved.magic == 0x54524E31UL && saved.check == checksum();
+    const bool recognized = saved.magic == recordMagic;
+    const bool valid = recognized && saved.check == checksum() &&
+        saved.stage >= Setup && saved.stage <= Complete && saved.stalled <= ClockStopped &&
+        saved.rxActive <= 1 && saved.outputs <= 63 && saved.adc <= saved.peak && saved.peak <= 1023;
     const uint16_t boots = valid ? saved.boots + 1 : 1;
 #if DEBUG_DMX_USB
     Serial.print(F("RAM boot="));
@@ -67,11 +86,20 @@ static void begin()
         Serial.print(F(" rx100ms=")); Serial.print(saved.rxActive);
         Serial.print(F(" prevOpen="));
         for (uint8_t i = 0; i < 6; ++i) Serial.print((saved.outputs >> i) & 1);
+        const int pin = change.pin;
+        if (abs(pin) >= 48 && abs(pin) <= 53 && change.invertedPin == ~pin &&
+            change.invertedMs == ~change.ms)
+        {
+            Serial.print(F(" lastCmdMs=")); Serial.print(change.ms);
+            Serial.print(pin > 0 ? F(" openPin=") : F(" closePin="));
+            Serial.print(abs(pin));
+        }
         Serial.print(F(" vccMv=")); Serial.print(millivolts(saved.adc));
         Serial.print(F(" lowMv=")); Serial.println(millivolts(saved.peak));
     }
-    else Serial.println(F(" previous=unavailable"));
+    else Serial.println(recognized ? F(" previous=invalid") : F(" previous=unavailable"));
 #endif
+    change.pin = 0;
     saved.magic = 0;
     saved.boots = boots;
     mark(Setup);
@@ -140,7 +168,7 @@ inline void tick()
 #endif
     }
     // Freeze the first stall record even if execution resumes later.
-    if (saved.magic == 0x54524E31UL && saved.stalled) return;
+    if (saved.magic == recordMagic && saved.stalled) return;
     saved.ms = now;
     saved.frames = frameCount;
     saved.adc = sample;
@@ -158,7 +186,7 @@ inline void tick()
 #else
     saved.outputs = 0;
 #endif
-    saved.magic = 0x54524E31UL;
+    saved.magic = recordMagic;
     saved.check = checksum();
 }
 #else
